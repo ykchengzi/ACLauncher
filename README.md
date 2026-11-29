@@ -1,5 +1,5 @@
 <div align="center">
-    <img src="Resources/Icons/ACLauncher-128.png" alt="ACLauncher logo" width="64"/>
+    <img src="Resources/Icons/ACLauncher-128.png" alt="ACLauncher logo" width="128"/>
 </div>
 
 <h1 align="center"> ACLauncher </h1>
