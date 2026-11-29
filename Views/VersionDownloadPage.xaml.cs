@@ -22,10 +22,14 @@ public sealed partial class VersionDownloadPage : Page
     /// <summary>对话框里“最近下载内容”的历史（最多 5 行）。</summary>
     private readonly System.Collections.Generic.Queue<string> _recentStages = new();
 
+    /// <summary>当前阶段文字（由安装流程推送，进度回调只更新后面的字节数字）。</summary>
+    private string _currentStage = "";
+
     /// <summary>更新阶段文字，并把最新内容追加到对话框的实时列表。</summary>
     private void UpdateStageText(string text)
     {
         var stage = text ?? "";
+        _currentStage = stage;
         if (_recentStages.Count == 0 || _recentStages.LastOrDefault() != stage)
         {
             _recentStages.Enqueue(stage);
@@ -41,6 +45,7 @@ public sealed partial class VersionDownloadPage : Page
     private void ResetRecentStages()
     {
         _recentStages.Clear();
+        _currentStage = "";
         if (DialogDetailText is not null) DialogDetailText.Text = "";
     }
     private long _lastBytes;
@@ -197,16 +202,11 @@ public sealed partial class VersionDownloadPage : Page
         ResetRecentStages();
 
         // 阶段文字（由安装流程推送：获取清单 / 下载核心 JAR / 下载依赖库 / 资源补全）
-        var stageText = "正在连接下载源...";
-        DialogProgressText.Text = stageText;
+        UpdateStageText("正在连接下载源...");
         _lastBytes = 0;
         _lastTimestamp = Stopwatch.GetTimestamp();
 
-        var stageProgress = new Progress<string>(s =>
-        {
-            stageText = s;
-            UpdateStageText(s);
-        });
+        var stageProgress = new Progress<string>(UpdateStageText);
         IProgress<string> stageReporter = stageProgress;
 
         _downloadCts = new CancellationTokenSource();
@@ -242,7 +242,9 @@ public sealed partial class VersionDownloadPage : Page
                     text += $" · 预计剩余 {FormatRemaining(remaining)}";
                 }
             }
-            DialogProgressText.Text = $"{stageText}\n{text}";
+            DialogProgressText.Text = string.IsNullOrEmpty(_currentStage)
+                ? text
+                : $"{_currentStage}\n{text}";
         });
 
         var dialogTask = DownloadDialog.ShowAsync().AsTask();
@@ -423,15 +425,10 @@ public sealed partial class VersionDownloadPage : Page
         DialogProgress.Value = 0;
         ResetRecentStages();
 
-        var stageText = "正在连接下载源...";
-        DialogProgressText.Text = stageText;
+        UpdateStageText("正在连接下载源...");
         _lastBytes = 0;
         _lastTimestamp = Stopwatch.GetTimestamp();
-        IProgress<string> stageReporter = new Progress<string>(s =>
-        {
-            stageText = s;
-            UpdateStageText(s);
-        });
+        IProgress<string> stageReporter = new Progress<string>(UpdateStageText);
 
         _downloadCts = new CancellationTokenSource();
         var ct = _downloadCts.Token;
@@ -457,7 +454,9 @@ public sealed partial class VersionDownloadPage : Page
             {
                 text += $" · {speedBps / 1024.0 / 1024.0:F1} MB/s";
             }
-            DialogProgressText.Text = $"{stageText}\n{text}";
+            DialogProgressText.Text = string.IsNullOrEmpty(_currentStage)
+                ? text
+                : $"{_currentStage}\n{text}";
         });
 
         var dialogTask = DownloadDialog.ShowAsync().AsTask();
@@ -559,15 +558,10 @@ public sealed partial class VersionDownloadPage : Page
         DialogProgress.Value = 0;
         ResetRecentStages();
 
-        var stageText = "正在连接下载源...";
-        DialogProgressText.Text = stageText;
+        UpdateStageText("正在连接下载源...");
         _lastBytes = 0;
         _lastTimestamp = Stopwatch.GetTimestamp();
-        IProgress<string> stageReporter = new Progress<string>(s =>
-        {
-            stageText = s;
-            UpdateStageText(s);
-        });
+        IProgress<string> stageReporter = new Progress<string>(UpdateStageText);
 
         _downloadCts = new CancellationTokenSource();
         var ct = _downloadCts.Token;
@@ -590,7 +584,9 @@ public sealed partial class VersionDownloadPage : Page
                 ? $"{receivedMb:F1} MB / {p.TotalBytes / 1024.0 / 1024.0:F1} MB"
                 : $"{receivedMb:F1} MB";
             if (speedBps > 0) text += $" · {speedBps / 1024.0 / 1024.0:F1} MB/s";
-            DialogProgressText.Text = $"{stageText}\n{text}";
+            DialogProgressText.Text = string.IsNullOrEmpty(_currentStage)
+                ? text
+                : $"{_currentStage}\n{text}";
         });
 
         var dialogTask = DownloadDialog.ShowAsync().AsTask();

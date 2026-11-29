@@ -128,11 +128,11 @@ public class VersionDownloadService
             "26.2-fabric-0.19.5",
             IsVanilla: false,
             Note: "由 SadEPa 制作与维护。"),
-        new("", "1.20.1", "1.20.1", IsVanilla: true, Note: "Mojang 官方原版。"),
-        new("", "1.20.4", "1.20.4", IsVanilla: true, Note: "Mojang 官方原版。"),
-        new("", "1.21.11", "1.21.11", IsVanilla: true, Note: "Mojang 官方原版。"),
-        new("", "26.2", "26.2", IsVanilla: true, Note: "Mojang 官方原版。"),
-        new("", "26.3", "26.3", IsVanilla: true, Note: "Mojang 官方原版。"),
+        new("vanilla://1.20.1", "1.20.1", "1.20.1", IsVanilla: true, Note: "Mojang 官方原版。"),
+        new("vanilla://1.20.4", "1.20.4", "1.20.4", IsVanilla: true, Note: "Mojang 官方原版。"),
+        new("vanilla://1.21.11", "1.21.11", "1.21.11", IsVanilla: true, Note: "Mojang 官方原版。"),
+        new("vanilla://26.2", "26.2", "26.2", IsVanilla: true, Note: "Mojang 官方原版。"),
+        new("vanilla://26.3", "26.3", "26.3", IsVanilla: true, Note: "Mojang 官方原版。"),
     };
 
     /// <summary>未配置下载地址时展示的占位版本列表（1.20.1、26.2、1.21.11 均为独立的 MC 版本号）。</summary>
