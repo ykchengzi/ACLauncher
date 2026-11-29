@@ -5,8 +5,6 @@
 
 <h1 align="center"> ACLauncher </h1>
 
-# ACLauncher
-
 ACLauncher 是一个面向 Windows 的《我的世界》Java 版第三方启动器，使用 C# 与 WinUI 3 开发。
 
 它最初为「橙猫生存服务器」的玩家编写，现在作为通用启动器发布：橙猫服是默认配置的一部分，但不是使用前提。也就是说你可以只用它来安装和启动任意版本的 Minecraft，也可以把它当作进入橙猫服的便捷入口。
