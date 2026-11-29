@@ -18,7 +18,8 @@
     <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
     <UseWinUI>true</UseWinUI>
     <!-- unpackaged 应用：禁用自动生成的 Main（它不含 Bootstrap 初始化），改用我们手写的 Main -->
-    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!-- ACL_SELFCONTAINED：自包含部署标记，Main 里据此跳过 Bootstrap（避免阻塞与新版系统兼容问题） -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN;ACL_SELFCONTAINED</DefineConstants>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
@@ -31,12 +32,16 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- 自包含部署不需要 Bootstrapper：运行时 DLL 就在程序目录里，由本地解析。
+         关闭 SDK 自动注入的 Bootstrap 初始化，避免与手写 Main 里的初始化重复，
+         也避免它在某些系统（如 Windows 11 25H2）上阻塞或直接崩溃。 -->
+    <WindowsAppSDKBootstrapInitialize>false</WindowsAppSDKBootstrapInitialize>
 
     <!-- 版本号：与 Installer\ACLauncher-Setup.iss 的 MyAppVersion 保持一致 -->
-    <Version>0.99.5</Version>
-    <FileVersion>0.99.5</FileVersion>
-    <AssemblyVersion>0.99.5</AssemblyVersion>
-    <InformationalVersion>0.99.5-beta</InformationalVersion>
+    <Version>0.99.6</Version>
+    <FileVersion>0.99.6</FileVersion>
+    <AssemblyVersion>0.99.6</AssemblyVersion>
+    <InformationalVersion>0.99.6-beta</InformationalVersion>
   </PropertyGroup>
 
   <!-- 非 GUI 测试 harness（tools\LaunchTest）是独立的控制台工程，不参与主程序编译 -->
@@ -54,7 +59,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.0.1" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" />
       <Content Include="Resources\7z\7za.exe" Link="7z\7za.exe" CopyToOutputDirectory="PreserveNewest" />
       <!-- Java Launch Wrapper（MIT, Copyright (c) 2022 00ll00）：修复 Windows UTF-8 Beta 区域下 Java 命令行中文/特殊字符乱码 -->

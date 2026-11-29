@@ -21,35 +21,54 @@ public partial class App : Application
     [STAThread]
     private static void Main(string[] args)
     {
+        // 启动诊断：逐步骤落盘，便于排查“双击没反应”这类无窗口崩溃
+        var startupLog = Path.Combine(AppContext.BaseDirectory, "startup.log");
+        void Trace(string step)
+        {
+            try { File.AppendAllText(startupLog, $"[{DateTime.Now:HH:mm:ss.fff}] {step}\r\n"); }
+            catch { /* 日志失败不影响启动 */ }
+        }
+
+        Trace($"启动 pid={Environment.ProcessId} os={Environment.OSVersion} base={AppContext.BaseDirectory}");
+
+        // 自包含部署（WindowsAppSDKSelfContained=true）下运行时 DLL 随程序分发、由应用本地解析，
+        // 不需要 Bootstrap。原先无条件调用 Bootstrap.Initialize 有两个问题：
+        //   1. 部分系统上它会阻塞十几秒（等待一个永远装不上的运行时），用户以为“双击没反应”；
+        //   2. 新系统（如 Windows 11 25H2）上它可能抛异常并让进程直接退出。
+        // 因此只在“框架依赖”模式下才尝试 Bootstrap：用编译期常量区分，自包含构建直接跳过。
+#if !ACL_SELFCONTAINED
         try
         {
             // Windows App SDK 2.0 对应 majorMinorVersion = 0x00020000
             Microsoft.Windows.ApplicationModel.DynamicDependency.Bootstrap.Initialize(0x00020000);
+            Trace("Bootstrap 初始化成功");
         }
         catch (Exception ex)
         {
-            // 自包含模式下没有已安装的运行时，Bootstrap 失败属正常，继续启动（本地 DLL 会被加载）
-            try
-            {
-                File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "bootstrap-info.txt"),
-                    $"Bootstrap 未初始化（自包含模式正常现象）：\n{ex.Message}");
-            }
-            catch { }
+            Trace($"Bootstrap 未初始化：{ex.GetType().Name}: {ex.Message}");
         }
+#else
+        Trace("自包含模式：跳过 Bootstrap");
+#endif
 
-        WinRT.ComWrappersSupport.InitializeComWrappers();
         try
         {
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            Trace("ComWrappers 初始化完成");
+
             Application.Start(p =>
             {
                 var context = new DispatcherQueueSynchronizationContext(
                     DispatcherQueue.GetForCurrentThread());
                 SynchronizationContext.SetSynchronizationContext(context);
+                Trace("Application.Start 回调进入");
                 new App();
             });
+            Trace("Application.Start 正常返回");
         }
         catch (Exception ex)
         {
+            Trace($"启动失败：{ex.GetType().FullName}: {ex.Message}\r\n{ex}");
             try
             {
                 File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "crash.log"),
