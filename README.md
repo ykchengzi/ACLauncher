@@ -141,6 +141,11 @@ ISCC.exe Installer\ACLauncher-Setup.iss
 - 网络层统一使用 `SocketsHttpHandler` 并采用 **IPv4 优先建连**。国内环境下 DNS 常优先返回不可达的 IPv6 地址，直接使用默认解析会耗满连接超时；按 IPv4 优先顺序建连可以避免这类长等待。
 - 游戏窗口检测通过枚举桌面顶层窗口实现，按「属于游戏进程」或「GLFW 窗口类名」识别，不使用 `Process.MainWindowHandle`——后者对 LWJGL / GLFW 创建的窗口经常返回 0。
 
+##To Do List<s>（画大饼列表）</s>
+
+-增加更多的语言支持。
+-支持分析错误日志。
+
 ### 目录结构
 
 ```
@@ -200,7 +205,3 @@ ACLauncher/
 
 - [更新日志](CHANGELOG.md)
 
-##To Do List（画大饼列表）【划掉】）
-
--增加更多的语言支持。
--支持分析错误日志。
