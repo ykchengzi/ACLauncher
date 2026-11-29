@@ -64,6 +64,8 @@
       <!-- 应用图标（任务栏 / 标题栏使用） -->
       <Content Include="Resources\ACLauncher.ico" Link="ACLauncher.ico" CopyToOutputDirectory="PreserveNewest" />
       <Content Include="Resources\ACLauncher.png" Link="ACLauncher.png" CopyToOutputDirectory="PreserveNewest" />
+      <!-- 各尺寸图标 PNG（tools\make_icon.py 生成，16–256） -->
+      <Content Include="Resources\Icons\*.png" Link="Icons\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
       <!-- 离线账户默认皮肤头像（Steve / Alex / Ari / Efe / Kai / Makena / Noor / Sunny / Zuri 的头部） -->
       <Content Include="Resources\Skins\*.png" Link="Skins\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
       <!-- 方块 3D 等距图标（tools\make_block_icons.py 生成，512×512 透明底） -->
