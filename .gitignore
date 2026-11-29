@@ -25,6 +25,7 @@ film_microbiome/
 
 # ---- 文档（仅本地保留，不推送到仓库）----
 docs/
+HANDOFF.md
 
 # ---- 工具与 IDE 缓存 ----
 .zcode/
