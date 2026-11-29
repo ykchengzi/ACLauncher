@@ -1,6 +1,5 @@
-
 <div align="center">
-    <img src="\Resources\ACLauncher.png" alt="ACLc logo " width="64"/>
+    <img src="Resources/ACLauncher.png" alt="ACLauncher logo" width="64"/>
 </div>
 
 <h1 align="center"> ACLauncher </h1>
@@ -8,9 +7,12 @@
 ACLauncher 是一个面向 Windows 的《我的世界》Java 版第三方启动器，使用 C# 与 WinUI 3 开发。
 
 它最初为「橙猫生存服务器」的玩家编写，现在作为通用启动器发布：橙猫服是默认配置的一部分，但不是使用前提。也就是说你可以只用它来安装和启动任意版本的 Minecraft，也可以把它当作进入橙猫服的便捷入口。
+
 一些信息：
-· 支持的平台：Windows 10 1809 及以上（x64） 
-· 界面语言：简体中文 · 许可：GPL-3.0-or-later
+
+- 当前版本：**0.99.5-beta（内测版）**
+- 支持的平台：Windows 10 1809 及以上（x64）
+- 界面语言：简体中文 · 许可：GPL-3.0-or-later
 
 ---
 
@@ -30,10 +32,17 @@ ACLauncher 不试图覆盖启动器能做的所有事情。它的目标是让「
 支持三类账户：
 
 - **微软正版**：OAuth 2.0 设备码流程，令牌临近过期时会自动刷新。
-- **离线**：输入玩家名即可~
-- **外置登录（Yggdrasil）**：内置了 LittleSkin 源，但也可填写任意兼容 authlib-injector 协议的服务器地址。
+- **离线**：输入玩家名即可，头像按离线 UUID 对应到九款官方默认皮肤头部之一。
+- **外置登录（Yggdrasil）**：内置了 LittleSkin 源，但也可填写任意兼容 authlib-injector 协议的服务器地址。登录后可勾选记住账户与密码，账号下有多个角色时由玩家自行选择。
 
 正版与外置账户的头像读取当前角色当前的皮肤头部。
+
+### 游戏版本
+
+- 支持原版与 Fabric、Quilt、Forge、NeoForge 四种模组加载器的安装。
+- 安装后可自定义版本名称，默认沿用原版版本号。
+- 版本卡片显示渠道标签与图标：正式版为草方块，快照为命令方块，远古版为圆石；版本文件缺失或损坏时显示红石块并标注「版本异常」。装了加载器或安装了整合包的版本，优先显示版本目录里自带的图标。
+- 选择版本页支持按版本名、Minecraft 版本、加载器搜索。
 
 ### 版本管理
 
