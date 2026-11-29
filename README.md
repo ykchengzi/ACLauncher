@@ -1,5 +1,5 @@
 <div align="center">
-    <img src="Resources/ACLauncher.png" alt="ACLauncher logo" width="64"/>
+    <img src="ACLauncher/Resources/Icons/ACLauncher-128.png" alt="ACLauncher logo" width="64"/>
 </div>
 
 <h1 align="center"> ACLauncher </h1>
@@ -10,7 +10,6 @@ ACLauncher 是一个面向 Windows 的《我的世界》Java 版第三方启动�
 
 一些信息：
 
-- 当前版本：**0.99.5-beta（内测版）**
 - 支持的平台：Windows 10 1809 及以上（x64）
 - 界面语言：简体中文 · 许可：GPL-3.0-or-later
 
