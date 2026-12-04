@@ -145,6 +145,24 @@ public sealed partial class AccountPage : Page
         }
 
         var name = string.IsNullOrWhiteSpace(nameBox.Text) ? new Uri(url).Host : nameBox.Text.Trim();
+
+        // 探测该地址是否真的是 Yggdrasil API 根：填成网站首页是最常见的错误，
+        // 那种情况下登录会返回 HTML 或 404，用户很难自己判断问题出在哪。
+        var metadata = await YggdrasilService.Instance.FetchMetadataAsync(url);
+        if (metadata is null)
+        {
+            await new ContentDialog
+            {
+                Title = "无法识别认证服务器",
+                Content = "该地址没有返回 Yggdrasil 元数据，可能填成了网站首页。\n\n" +
+                          "请填写以 /api/yggdrasil 结尾的 API 根，例如：\n" +
+                          "https://littleskin.cn/api/yggdrasil",
+                CloseButtonText = "确定",
+                XamlRoot = XamlRoot,
+            }.ShowAsync();
+            return;
+        }
+
         await ViewModel.AddExternalAccountAsync(XamlRoot,
             new YggdrasilServer { ApiRoot = url, Name = name });
     }

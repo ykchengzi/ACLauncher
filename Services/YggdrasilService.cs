@@ -107,6 +107,60 @@ public class YggdrasilService
 
     private static string NormalizeRoot(string apiRoot) => apiRoot.Trim().TrimEnd('/');
 
+    // ===================== 元数据（authlib-injector prefetched） =====================
+
+    /// <summary>缓存已获取的 API 根元数据（原始 JSON 文本），键为规范化后的 API 根。</summary>
+    private static readonly Dictionary<string, string> MetadataCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly SemaphoreSlim MetadataLock = new(1, 1);
+
+    /// <summary>
+    /// 获取外置登录服务的元数据（对 API 根发 GET，返回 meta / skinDomains / signaturePublickey）。
+    /// 返回值是原始 JSON 文本，供 authlib-injector 的 prefetched 参数使用。
+    /// 失败返回 null——此时仍可正常登录，只是启动时由 agent 自己再请求一次元数据。
+    /// </summary>
+    public async Task<string?> FetchMetadataAsync(string apiRoot, CancellationToken ct = default)
+    {
+        var root = NormalizeRoot(apiRoot);
+        if (string.IsNullOrWhiteSpace(root)) return null;
+
+        await MetadataLock.WaitAsync(ct);
+        try
+        {
+            if (MetadataCache.TryGetValue(root, out var cached)) return cached;
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, root);
+            request.Headers.UserAgent.ParseAdd("ACLauncher/0.99.5");
+            using var response = await Http.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode) return null;
+
+            var text = await response.Content.ReadAsStringAsync(ct);
+            if (string.IsNullOrWhiteSpace(text)) return null;
+
+            // 必须是 JSON 对象：填成网站首页时这里会是 HTML，直接放弃
+            var trimmed = text.TrimStart();
+            if (!trimmed.StartsWith('{')) return null;
+
+            MetadataCache[root] = text;
+            return text;
+        }
+        catch (Exception ex)
+        {
+            LogService.Instance.Log($"获取外置登录元数据失败（{root}）：{ex.Message}");
+            return null;
+        }
+        finally
+        {
+            MetadataLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// 把元数据 JSON 编码成 authlib-injector 的 prefetched 值（UTF-8 字节的 Base64）。
+    /// </summary>
+    public static string EncodePrefetched(string metadataJson)
+        => Convert.ToBase64String(Encoding.UTF8.GetBytes(metadataJson));
+
+
     /// <summary>
     /// 用账号密码登录外置服务器，返回令牌与该账号下的全部角色（不挑选角色）。
     /// </summary>

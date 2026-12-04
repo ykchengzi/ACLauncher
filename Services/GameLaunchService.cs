@@ -459,6 +459,20 @@ public class GameLaunchService
                 {
                     fullArgs.Add($"-javaagent:{injector}={options.Account.AuthServer}");
                     fullArgs.Add("-Dauthlibinjector.side=client");
+
+                    // 预取元数据交给 agent，省掉游戏启动时的一次额外请求；
+                    // 取不到也不影响启动，agent 会自己再请求一次。
+                    var metadata = await YggdrasilService.Instance.FetchMetadataAsync(options.Account.AuthServer, ct);
+                    if (!string.IsNullOrWhiteSpace(metadata))
+                    {
+                        fullArgs.Add("-Dauthlibinjector.yggdrasil.prefetched=" +
+                            YggdrasilService.EncodePrefetched(metadata));
+                    }
+
+                    // 让游戏信任 Windows 系统根证书：皮肤站的证书多为系统信任链签发，
+                    // 而部分 Java 自带的 cacerts 不包含国内 CA，会导致纹理下载失败。
+                    fullArgs.Add("-Djavax.net.ssl.trustStoreType=WINDOWS-ROOT");
+
                     LogService.Instance.Log($"已启用外置登录：{options.Account.AuthServerName}（{options.Account.AuthServer}）");
                 }
                 else
@@ -602,17 +616,26 @@ public class GameLaunchService
     // 资源完整性检测与自动补全（缺失文件自动下载）
     // =====================================================================
 
-    /// <summary>authlib-injector 下载地址（官方发布，GitHub 直连失败时走 gh-proxy 镜像）。</summary>
-    private const string AuthlibInjectorUrl =
+    /// <summary>本次启动实际使用的游戏目录（版本隔离时为 versions/&lt;版本&gt;）。</summary>
+    private string _gameDirectory = "";
+
+    /// <summary>authlib-injector 的版本清单（官方站点，另配 BMCLAPI 镜像）。</summary>
+    private static readonly string[] AuthlibInjectorManifestUrls =
+    {
+        "https://authlib-injector.yushi.moe/artifact/latest.json",
+        "https://bmclapi2.bangbang93.com/mirrors/authlib-injector/artifact/latest.json",
+    };
+
+    /// <summary>清单取不到时的兜底版本（固定 URL，避免完全无法外置登录）。</summary>
+    private const string AuthlibInjectorFallbackUrl =
         "https://github.com/yushijinhun/authlib-injector/releases/download/v1.2.8/authlib-injector-1.2.8.jar";
 
     /// <summary>
     /// 确保本地存在 authlib-injector.jar（外置登录必需），返回其路径；失败返回 null。
-    /// 存放于 .minecraftuthlib-injectoruthlib-injector.jar。
+    /// 存放在 .minecraft/authlib-injector/authlib-injector.jar。
+    /// 版本从官方清单动态解析：新版游戏/新 Java 需要新版 injector，
+    /// 写死版本号会在遇到 Unsupported class file major version 时无解。
     /// </summary>
-    /// <summary>本次启动实际使用的游戏目录（版本隔离时为 versions/&lt;版本&gt;）。</summary>
-    private string _gameDirectory = "";
-
     private static async Task<string?> EnsureAuthlibInjectorAsync(CancellationToken ct)
     {
         var target = Path.Combine(ConfigService.Instance.MinecraftDirectory,
@@ -626,13 +649,20 @@ public class GameLaunchService
         {
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             SetStatusPublic("正在下载外置登录组件（authlib-injector）...");
+
+            var urls = new List<string>();
+            var artifact = await ResolveAuthlibInjectorUrlAsync(ct);
+            if (artifact is not null)
+            {
+                urls.Add(artifact);
+                urls.Add("https://gh-proxy.org/" + artifact);
+            }
+            urls.Add(AuthlibInjectorFallbackUrl);
+            urls.Add("https://gh-proxy.org/" + AuthlibInjectorFallbackUrl);
+
             var task = new DownloadTask
             {
-                Urls = new List<string>
-                {
-                    AuthlibInjectorUrl,
-                    "https://gh-proxy.org/" + AuthlibInjectorUrl,
-                },
+                Urls = urls,
                 LocalPath = target,
                 DisplayName = "authlib-injector.jar",
             };
@@ -644,6 +674,40 @@ public class GameLaunchService
             LogService.Instance.Log($"下载 authlib-injector 失败：{ex.Message}");
             return null;
         }
+    }
+
+    /// <summary>
+    /// 从官方清单解析最新 authlib-injector 的下载地址。
+    /// 清单结构：{ "version": "...", "download_url": "...", "checksums": { "sha256": "..." } }
+    /// </summary>
+    private static async Task<string?> ResolveAuthlibInjectorUrlAsync(CancellationToken ct)
+    {
+        foreach (var manifestUrl in AuthlibInjectorManifestUrls)
+        {
+            try
+            {
+                using var http = new HttpClient(HttpFactory.CreateHandler(TimeSpan.FromSeconds(10)))
+                {
+                    Timeout = TimeSpan.FromSeconds(15),
+                };
+                using var response = await http.GetAsync(manifestUrl, ct);
+                if (!response.IsSuccessStatusCode) continue;
+
+                var json = await response.Content.ReadAsStringAsync(ct);
+                using var doc = JsonDocument.Parse(json);
+                if (doc.RootElement.TryGetProperty("download_url", out var urlEl) &&
+                    urlEl.GetString() is { Length: > 0 } url)
+                {
+                    LogService.Instance.Log($"authlib-injector 最新版：{url}");
+                    return url;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogService.Instance.Log($"解析 authlib-injector 清单失败（{manifestUrl}）：{ex.Message}");
+            }
+        }
+        return null;
     }
 
     /// <summary>静态上下文里转发状态（供静态方法使用）。</summary>
