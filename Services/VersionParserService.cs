@@ -67,6 +67,25 @@ public class VersionParserService
     ///  - JVM / 游戏参数：父在前、子在后（追加）；
     ///  - 主类、资源索引、下载信息、核心 JAR 名等：子版本缺失则继承父版本。
     /// </summary>
+    /// <summary>
+    /// 库的去重键：取 Maven 坐标的 group:artifact（忽略版本号与 classifier）。
+    /// 同一个库被父子版本各自声明了不同版本时，只保留子版本那一份；
+    /// 否则两个版本会同时进入 classpath，先出现的旧版可能抢先加载，导致启动期出现
+    /// NoSuchMethodError 之类的疑难问题。
+    /// </summary>
+    private static string LibraryKey(MinecraftLibrary lib)
+    {
+        var name = lib.Name;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return lib.Downloads?.Artifact?.Path ?? Guid.NewGuid().ToString("N");
+        }
+
+        var parts = name.Split(':');
+        if (parts.Length < 2) return name;
+        return parts[0] + ":" + parts[1];
+    }
+
     private static void MergeVersion(VersionJson parent, VersionJson child)
     {
         // ---- 合并依赖库：子在前、父在后，同名坐标保留子 ----
@@ -79,9 +98,7 @@ public class VersionParserService
             {
                 foreach (var lib in libs)
                 {
-                    var key = !string.IsNullOrWhiteSpace(lib.Name)
-                        ? lib.Name!
-                        : (lib.Downloads?.Artifact?.Path ?? Guid.NewGuid().ToString("N"));
+                    var key = LibraryKey(lib);
                     if (seen.Add(key)) merged.Add(lib);
                 }
             }

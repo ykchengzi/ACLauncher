@@ -58,6 +58,13 @@ public class VersionJson
     [JsonPropertyName("javaVersion")]
     public JavaVersionInfo? JavaVersion { get; set; }
 
+    /// <summary>
+    /// 日志配置（log4j2 配置文件）。官方启动器会把它下载到 assets/log_configs/，
+    /// 并在 JVM 参数里用 -Dlog4j.configurationFile 引用；缺少它时部分版本的日志会不完整。
+    /// </summary>
+    [JsonPropertyName("logging")]
+    public VersionLogging? Logging { get; set; }
+
     // ===== 运行时由 Parser 填入，不在 JSON 中 =====
 
     /// <summary>实际使用的 JSON 文件完整路径。</summary>
@@ -207,4 +214,26 @@ public class ClientDownload
 
     [JsonPropertyName("size")]
     public long Size { get; set; }
+}
+
+/// <summary>
+/// 版本 JSON 的 logging 字段：日志配置文件下载信息。
+/// </summary>
+public class VersionLogging
+{
+    /// <summary>客户端日志配置。</summary>
+    [JsonPropertyName("client")]
+    public LoggingFile? Client { get; set; }
+}
+
+/// <summary>单个日志配置文件。</summary>
+public class LoggingFile
+{
+    /// <summary>JVM 参数模板，通常为 -Dlog4j.configurationFile=${path}。</summary>
+    [JsonPropertyName("argument")]
+    public string? Argument { get; set; }
+
+    /// <summary>配置文件本身的下载信息。</summary>
+    [JsonPropertyName("file")]
+    public ClientDownload? File { get; set; }
 }

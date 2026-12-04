@@ -148,7 +148,8 @@ public class PackInstallService
         // ---- 2. 并行下载依赖文件（mods / config / 资源包等，SHA1 校验） ----
         await DownloadIndexFilesAsync(index, mcDir);
 
-        // ---- 3. 复制 overrides 与 client-overrides 到 .minecraft ----
+        // ---- 3. 复制覆盖文件：先 overrides，再 client-overrides ----
+        // 按 Modrinth 规范，overrides 是基础层，client-overrides 在其之上叠加并覆盖同名文件。
         CopyOverrides(packDir, "overrides", mcDir);
         CopyOverrides(packDir, "client-overrides", mcDir);
 
@@ -194,6 +195,13 @@ public class PackInstallService
 
         foreach (var file in index.Files)
         {
+            // 服务端专用文件不装进客户端，否则进游戏就会因为缺依赖或环境不符崩溃
+            if (!file.IsClientCompatible)
+            {
+                LogService.Instance.Log($"跳过服务端专用文件：{file.Path}");
+                continue;
+            }
+
             // 防路径穿越：拒绝绝对路径与 .. 片段（Modrinth 官方文档的安全要求）
             var rel = file.Path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
             if (Path.IsPathRooted(rel) || rel.Split(Path.DirectorySeparatorChar).Contains(".."))
@@ -490,15 +498,16 @@ public class PackInstallService
 
         if (!Directory.Exists(Path.Combine(mcDir, "versions", name)))
         {
-            // 部分安装器版本命名不同，扫描 versions 目录找新生成的
-            var versionsDir = Path.Combine(mcDir, "versions");
-            var newest = Directory.Exists(versionsDir)
-                ? Directory.GetDirectories(versionsDir).Select(Path.GetFileName).OrderByDescending(x => x).FirstOrDefault()
-                : null;
-            if (newest is not null)
+            // 安装器的产物目录名不一定和我们拼的一致（Forge 可能写成 1.20.1-forge-47.2.0，
+            // NeoForge 可能只写版本号）。这里在 versions 目录里找“继承了本 MC 版本、
+            // 且 JSON 里带对应加载器库”的版本，而不是按名字排序取第一个——
+            // 按名字排序会误选到字母序更大的无关版本。
+            var found = FindLoaderVersionDir(mcDir, mc, kind, name);
+            if (found is not null)
             {
-                await CompleteAndVerifyAsync(newest);
-                return newest!;
+                await CompleteAndVerifyAsync(found);
+                LogService.Instance.Log($"{kind} 加载器版本已生成：{found}");
+                return found;
             }
             throw new IOException($"{kind} 安装完成但未找到版本目录。");
         }
@@ -506,6 +515,67 @@ public class PackInstallService
         await CompleteAndVerifyAsync(name);
         LogService.Instance.Log($"{kind} 加载器版本已生成：{name}");
         return name;
+    }
+
+    /// <summary>
+    /// 在 versions 目录里定位安装器刚生成的加载器版本目录。
+    /// 判定依据是版本 JSON 的内容（inheritsFrom 指向本 MC 版本 + 库坐标含对应加载器），
+    /// 而不是目录名的字母顺序。
+    /// </summary>
+    private static string? FindLoaderVersionDir(string mcDir, string mc, string kind, string preferredName)
+    {
+        var versionsDir = Path.Combine(mcDir, "versions");
+        if (!Directory.Exists(versionsDir)) return null;
+
+        var libMarker = kind == "forge"
+            ? new[] { "net.minecraftforge:forge", "net.minecraftforge:fmlloader" }
+            : new[] { "net.neoforged.fancymodloader", "net.neoforged:neoforge" };
+
+        string? best = null;
+        DateTime bestTime = DateTime.MinValue;
+
+        foreach (var dir in Directory.GetDirectories(versionsDir))
+        {
+            var id = Path.GetFileName(dir);
+            if (string.IsNullOrEmpty(id)) continue;
+
+            var jsonPath = Path.Combine(dir, id + ".json");
+            if (!File.Exists(jsonPath)) continue;
+
+            try
+            {
+                var text = File.ReadAllText(jsonPath);
+                using var doc = System.Text.Json.JsonDocument.Parse(text);
+                var root = doc.RootElement;
+
+                // inheritsFrom 必须指向本次安装的 MC 版本（原版自己也可能匹配库名，故先排除）
+                var inherits = root.TryGetProperty("inheritsFrom", out var inh) && inh.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? inh.GetString()
+                    : null;
+                if (!string.Equals(inherits, mc, StringComparison.OrdinalIgnoreCase)) continue;
+
+                // 库里必须出现对应加载器的坐标
+                if (!libMarker.Any(m => text.Contains(m, StringComparison.OrdinalIgnoreCase))) continue;
+
+                var written = File.GetLastWriteTimeUtc(jsonPath);
+                if (written > bestTime)
+                {
+                    bestTime = written;
+                    best = id;
+                }
+            }
+            catch
+            {
+                // 单个版本 JSON 解析失败不影响其它候选
+            }
+        }
+
+        // 优先返回期望的目录名（如果它确实存在且合格）
+        if (best is not null && string.Equals(best, preferredName, StringComparison.OrdinalIgnoreCase))
+        {
+            return preferredName;
+        }
+        return best;
     }
 
     /// <summary>
@@ -625,6 +695,10 @@ public class PackInstallService
             throw new IOException(
                 $"文件完整性校验未通过（缺失 {broken.Count}/{total} 个）：{string.Join("、", broken.Take(5))}");
         }
+
+        // 老版本（1.7.10 及更早）的资源需要从 objects 展开到 virtual/ 或 resources/，
+        // 否则进游戏会出现没有声音、语言文件缺失的问题。
+        await ResourceService.ExpandVirtualAssetsAsync(merged, mcDir, onStatus);
 
         LogService.Instance.Log($"版本 {versionId} 完整性校验通过（共 {total} 个文件）。");
     }

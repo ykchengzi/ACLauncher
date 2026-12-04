@@ -137,6 +137,28 @@ public static class ResourceService
 
         // ---- 4. 资源对象 ----
         tasks.AddRange(await CollectMissingAssetsAsync(assetsIndexPath, minecraftDir));
+
+        // ---- 5. 日志配置（log4j2 配置，按 SHA-1 命名，放在 assets/log_configs/） ----
+        var logFile = versionJson.Logging?.Client?.File;
+        if (logFile?.Sha1 is { Length: > 2 } logSha1 && !string.IsNullOrWhiteSpace(logFile.Url))
+        {
+            var logPath = Path.Combine(minecraftDir, "assets", "log_configs", logSha1);
+            if (!File.Exists(logPath))
+            {
+                tasks.Add(new DownloadTask
+                {
+                    Urls = new List<string>
+                    {
+                        logFile.Url,
+                        logFile.Url.Replace("https://piston-meta.mojang.com", "https://bmclapi2.bangbang93.com"),
+                    },
+                    LocalPath = logPath,
+                    ExpectedSha1 = logSha1,
+                    DisplayName = "日志配置",
+                });
+            }
+        }
+
         return tasks;
     }
 
@@ -276,6 +298,83 @@ public static class ResourceService
         if (name.Contains(":natives-windows", StringComparison.OrdinalIgnoreCase)) return true;
         var path = lib.Downloads?.Artifact?.Path ?? "";
         return path.Contains("natives-windows", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// 展开老版本（1.7.10 及更早）的虚拟资源。
+    /// 这些版本的资源索引带 virtual=true 或 map_to_resources=true：
+    /// 游戏按名字读取 assets/virtual/&lt;索引名&gt;/... 或 resources/...，
+    /// 不会去读内容寻址的 objects 目录，不展开就会表现为没声音、没语言。
+    /// 已存在的文件跳过，重复调用安全。
+    /// </summary>
+    public static async Task ExpandVirtualAssetsAsync(VersionJson versionJson, string minecraftDir,
+        Action<string>? onStatus = null)
+    {
+        try
+        {
+            var indexName = versionJson.GetAssetIndexName();
+            var indexPath = Path.Combine(minecraftDir, "assets", "indexes", indexName + ".json");
+            if (!File.Exists(indexPath)) return;
+
+            using var doc = await JsonDocument.ParseAsync(File.OpenRead(indexPath));
+            var root = doc.RootElement;
+
+            var isVirtual = root.TryGetProperty("virtual", out var vEl) && vEl.ValueKind == JsonValueKind.True;
+            var mapToResources = root.TryGetProperty("map_to_resources", out var mEl) && mEl.ValueKind == JsonValueKind.True;
+            if (!isVirtual && !mapToResources) return;
+
+            if (!root.TryGetProperty("objects", out var objects) || objects.ValueKind != JsonValueKind.Object) return;
+
+            var virtualDir = Path.Combine(minecraftDir, "assets", "virtual", indexName);
+            var resourcesDir = Path.Combine(minecraftDir, "resources");
+            onStatus?.Invoke("正在展开旧版本资源文件...");
+
+            var created = 0;
+            foreach (var obj in objects.EnumerateObject())
+            {
+                if (!obj.Value.TryGetProperty("hash", out var hashEl)) continue;
+                var hash = hashEl.GetString();
+                if (string.IsNullOrEmpty(hash) || hash.Length < 2) continue;
+
+                var source = Path.Combine(minecraftDir, "assets", "objects", hash[..2], hash);
+                if (!File.Exists(source)) continue;
+
+                // 对象名用正斜杠，落盘转本地分隔符
+                var relative = obj.Name.Replace('/', Path.DirectorySeparatorChar);
+
+                if (isVirtual)
+                {
+                    var dest = Path.Combine(virtualDir, relative);
+                    if (!File.Exists(dest))
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                        File.Copy(source, dest, false);
+                        created++;
+                    }
+                }
+
+                if (mapToResources)
+                {
+                    var dest = Path.Combine(resourcesDir, relative);
+                    if (!File.Exists(dest))
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                        File.Copy(source, dest, false);
+                        created++;
+                    }
+                }
+            }
+
+            if (created > 0)
+            {
+                LogService.Instance.Log($"已展开 {created} 个旧版本资源文件（索引 {indexName}）。");
+            }
+        }
+        catch (Exception ex)
+        {
+            // 展开失败不阻断安装：新版资源不受影响，老版本可能缺声音/语言
+            LogService.Instance.Log($"展开旧版本资源失败：{ex.Message}");
+        }
     }
 
     private static async Task<List<DownloadTask>> CollectMissingAssetsAsync(string indexPath, string minecraftDir)

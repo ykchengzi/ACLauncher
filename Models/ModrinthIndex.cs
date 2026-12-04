@@ -45,6 +45,31 @@ public class ModrinthFile
 
     /// <summary>文件大小（字节，用于进度展示）。</summary>
     public long FileSize { get; set; }
+
+    /// <summary>
+    /// 客户端 / 服务端的适用性。为 null 表示清单未声明。
+    /// client 取 required / optional / unsupported；装客户端时 unsupported 的文件必须跳过，
+    /// 否则服务端专用模组会被塞进 mods 目录，启动时直接崩溃。
+    /// </summary>
+    [JsonPropertyName("env")]
+    public ModrinthEnv? Env { get; set; }
+
+    /// <summary>该文件是否适用于客户端。</summary>
+    [JsonIgnore]
+    public bool IsClientCompatible =>
+        Env?.Client is null || !string.Equals(Env.Client, "unsupported", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>Modrinth 清单里文件的环境标记。</summary>
+public class ModrinthEnv
+{
+    /// <summary>客户端：required / optional / unsupported。</summary>
+    [JsonPropertyName("client")]
+    public string? Client { get; set; }
+
+    /// <summary>服务端：required / optional / unsupported。</summary>
+    [JsonPropertyName("server")]
+    public string? Server { get; set; }
 }
 
 /// <summary>文件哈希。</summary>
