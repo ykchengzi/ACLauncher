@@ -56,7 +56,10 @@ public class UpdateService
         Timeout = TimeSpan.FromMinutes(30),
     };
 
-    /// <summary>当前程序版本（读取 exe 文件版本，如 0.99.3）。</summary>
+    /// <summary>
+    /// 当前程序版本（读取 exe 文件版本，如 0.99.8）。
+    /// 文件版本缺失时退回信息版本 / 程序集版本，避免退化成 0.0.0 导致永远提示有更新。
+    /// </summary>
     public string CurrentVersion
     {
         get
@@ -64,13 +67,29 @@ public class UpdateService
             try
             {
                 var exe = Path.Combine(AppContext.BaseDirectory, "ACLauncher.exe");
-                var fv = FileVersionInfo.GetVersionInfo(exe).FileVersion;
-                return string.IsNullOrWhiteSpace(fv) ? "0.0.0" : fv;
+                var info = FileVersionInfo.GetVersionInfo(exe);
+
+                foreach (var candidate in new[] { info.FileVersion, info.ProductVersion })
+                {
+                    if (!string.IsNullOrWhiteSpace(candidate)) return candidate.Trim();
+                }
             }
             catch
             {
-                return "0.0.0";
+                // 读取失败继续走程序集版本
             }
+
+            try
+            {
+                var asm = typeof(UpdateService).Assembly.GetName().Version;
+                if (asm is not null) return asm.ToString();
+            }
+            catch
+            {
+                // 忽略
+            }
+
+            return "0.0.0";
         }
     }
 
@@ -202,21 +221,45 @@ public class UpdateService
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
-    /// <summary>比较版本号（按数字段）；a &gt; b 返回正数。</summary>
-    private static int CompareVersion(string a, string b)
+    /// <summary>
+    /// 比较两个版本号：a &gt; b 返回正数，相等返回 0，a &lt; b 返回负数。
+    /// 按点分段后逐段做「十进制数值」比较，而不是字符串比较——
+    /// 字符串比较会把 26.9 判成大于 26.10（因为 '9' &gt; '1'），
+    /// 0.99.9 与 0.99.10 同理。缺失的段按 0 处理（0.99.8 == 0.99.8.0），
+    /// 预发布后缀（-beta / +build）不参与比较。
+    /// </summary>
+    internal static int CompareVersion(string a, string b)
     {
-        static int[] Parts(string v) => v.Split('.', '-', '+')
-            .Select(p => int.TryParse(new string(p.TakeWhile(char.IsDigit).ToArray()), out var n) ? n : 0)
-            .ToArray();
+        var x = ParseVersionParts(a);
+        var y = ParseVersionParts(b);
 
-        var x = Parts(a);
-        var y = Parts(b);
-        for (var i = 0; i < Math.Max(x.Length, y.Length); i++)
+        var length = Math.Max(x.Length, y.Length);
+        for (var i = 0; i < length; i++)
         {
             var xi = i < x.Length ? x[i] : 0;
             var yi = i < y.Length ? y[i] : 0;
             if (xi != yi) return xi.CompareTo(yi);
         }
         return 0;
+    }
+
+    /// <summary>把 "0.99.10-beta" 解析成 [0, 99, 10]；非数字片段按 0 处理。</summary>
+    private static long[] ParseVersionParts(string version)
+    {
+        if (string.IsNullOrWhiteSpace(version)) return new long[] { 0 };
+
+        // 只取主版本部分：遇到 '-'（预发布）或 '+'（构建元数据）即停止
+        var main = version.Trim();
+        var cut = main.IndexOfAny(new[] { '-', '+' });
+        if (cut >= 0) main = main[..cut];
+
+        var segments = main.Split('.');
+        var parts = new long[segments.Length];
+        for (var i = 0; i < segments.Length; i++)
+        {
+            var digits = new string(segments[i].TakeWhile(char.IsDigit).ToArray());
+            parts[i] = long.TryParse(digits, out var n) ? n : 0;
+        }
+        return parts;
     }
 }

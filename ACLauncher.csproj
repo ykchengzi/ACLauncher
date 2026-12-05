@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
     ACLauncher - 《我的世界》Java 版启动器
@@ -38,10 +38,10 @@
     <WindowsAppSDKBootstrapInitialize>false</WindowsAppSDKBootstrapInitialize>
 
     <!-- 版本号：与 Installer\ACLauncher-Setup.iss 的 MyAppVersion 保持一致 -->
-    <Version>0.99.6</Version>
-    <FileVersion>0.99.6</FileVersion>
-    <AssemblyVersion>0.99.6</AssemblyVersion>
-    <InformationalVersion>0.99.6-beta</InformationalVersion>
+    <Version>0.99.8</Version>
+    <FileVersion>0.99.8</FileVersion>
+    <AssemblyVersion>0.99.8</AssemblyVersion>
+    <InformationalVersion>0.99.8-beta</InformationalVersion>
   </PropertyGroup>
 
   <!-- 非 GUI 测试 harness（tools\LaunchTest）是独立的控制台工程，不参与主程序编译 -->

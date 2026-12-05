@@ -247,6 +247,28 @@ try
         saved = YggdrasilService.Instance.GetSavedCredentials(testRoot);
         Console.WriteLine($"YGG_REMEMBER none -> {(saved is null ? "cleared" : "still present")}");
     }
+    else if (cmd == "vercmp")
+    {
+        // 版本比较矩阵验证
+        var cases = new (string a, string b, int expect)[]
+        {
+            ("26.9", "26.10", -1), ("26.10", "26.9", 1), ("26.10", "26.11", -1),
+            ("0.99.9", "0.99.10", -1), ("0.99.10", "0.99.9", 1), ("0.99.11", "0.99.10", 1),
+            ("0.99.8", "0.99.8", 0), ("0.99.8", "0.99.8.0", 0), ("0.99.8.0", "0.99.8", 0),
+            ("0.99.8-beta", "0.99.8", 0), ("0.99.8", "0.99.8-beta", 0),
+            ("0.99.8-beta", "0.99.10-beta", -1), ("0.99.99", "0.100.0", -1),
+            ("26.9", "26.9.1", -1), ("1.0.0", "1.0.1", -1), ("", "0.0.1", -1),
+        };
+        var bad = 0;
+        foreach (var (a, b, expect) in cases)
+        {
+            var got = Math.Sign(UpdateService.CompareVersion(a, b));
+            var ok = got == expect;
+            if (!ok) bad++;
+            Console.WriteLine($"{(ok ? "PASS" : "FAIL")} cmp(\"{a}\",\"{b}\") = {got} (expect {expect})");
+        }
+        Console.WriteLine($"VERCMP_FAILED {bad}/{cases.Length}");
+    }
     else if (cmd == "updatecheck")
     {
         // 更新清单解析验证：updatecheck <manifestUrl>
